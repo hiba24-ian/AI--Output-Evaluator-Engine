@@ -1,9 +1,11 @@
 """Command-line entry point for the AI Output Evaluator."""
 
 import argparse
+import json
 from pathlib import Path
 
 from src.evaluator import LLMEvaluator
+from src.providers import MockProvider, generate_cases
 from src.reporting import write_markdown_report
 
 
@@ -23,6 +25,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--threshold", type=float, default=0.8,
         help="Minimum keyword coverage required to pass (0.0 to 1.0).",
     )
+    parser.add_argument(
+        "--mock-responses", type=Path,
+        help="Optional JSON object mapping prompts to offline response fixtures.",
+    )
     return parser
 
 
@@ -30,6 +36,14 @@ def main() -> int:
     args = build_parser().parse_args()
     try:
         evaluator = LLMEvaluator(args.input, keyword_threshold=args.threshold)
+        if args.mock_responses is not None:
+            with args.mock_responses.open(encoding="utf-8") as handle:
+                responses = json.load(handle)
+            if not isinstance(responses, dict):
+                raise ValueError("Mock responses must be a JSON object.")
+            evaluator.test_cases = generate_cases(
+                evaluator.test_cases, MockProvider(responses)
+            )
         summary = evaluator.run_evaluations(args.output)
         markdown_path = Path(args.output).with_suffix(".md")
         write_markdown_report(summary, markdown_path)
