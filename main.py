@@ -2,8 +2,10 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 
+from src.chat_api import ChatAPIProvider
 from src.evaluator import LLMEvaluator
 from src.providers import MockProvider, generate_cases
 from src.reporting import write_markdown_report
@@ -25,11 +27,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--threshold", type=float, default=0.8,
         help="Minimum keyword coverage required to pass (0.0 to 1.0).",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--mock-responses", type=Path,
         help="Optional JSON object mapping prompts to offline response fixtures.",
     )
+    mode.add_argument(
+        "--live-api", action="store_true",
+        help="Explicitly opt in to external requests (may incur charges).",
+    )
     return parser
+
+
+def live_provider():
+    names = ("LLM_API_ENDPOINT", "LLM_MODEL", "LLM_API_KEY")
+    values = [os.environ.get(name, "") for name in names]
+    if not all(value.strip() for value in values):
+        raise ValueError("Live mode requires LLM_API_ENDPOINT, LLM_MODEL and LLM_API_KEY.")
+    return ChatAPIProvider(*values)
 
 
 def main() -> int:
@@ -43,6 +58,10 @@ def main() -> int:
                 raise ValueError("Mock responses must be a JSON object.")
             evaluator.test_cases = generate_cases(
                 evaluator.test_cases, MockProvider(responses)
+            )
+        elif args.live_api:
+            evaluator.test_cases = generate_cases(
+                evaluator.test_cases, live_provider()
             )
         summary = evaluator.run_evaluations(args.output)
         markdown_path = Path(args.output).with_suffix(".md")
