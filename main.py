@@ -3,10 +3,12 @@
 import argparse
 import json
 import os
+import sqlite3
 from pathlib import Path
 
 from src.chat_api import ChatAPIProvider
 from src.evaluator import LLMEvaluator
+from src.history import save_run
 from src.providers import MockProvider, generate_cases
 from src.reporting import write_markdown_report
 
@@ -27,6 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--threshold", type=float, default=0.8,
         help="Minimum keyword coverage required to pass (0.0 to 1.0).",
     )
+    parser.add_argument("--history-db", type=Path, help="Optional local SQLite run history file.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--mock-responses", type=Path,
@@ -66,7 +69,10 @@ def main() -> int:
         summary = evaluator.run_evaluations(args.output)
         markdown_path = Path(args.output).with_suffix(".md")
         write_markdown_report(summary, markdown_path)
-    except (OSError, ValueError, TypeError) as exc:
+        if args.history_db is not None:
+            mode = "live" if args.live_api else "mock" if args.mock_responses is not None else "stored"
+            save_run(args.history_db, summary, mode)
+    except (OSError, ValueError, TypeError, sqlite3.Error) as exc:
         print(f"Evaluation could not be completed: {exc}")
         return 1
 
