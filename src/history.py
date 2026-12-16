@@ -27,3 +27,18 @@ def save_run(path: str | Path, summary: dict, mode: str) -> int:
               summary["total_tests"], summary["passed_tests"],
               summary["pass_rate"], summary["keyword_threshold"]))
         return cursor.lastrowid
+
+
+def list_runs(path: str | Path, limit: int = 20) -> list[dict]:
+    """Read recent aggregate runs, newest first, without creating a database."""
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1000:
+        raise ValueError("History limit must be an integer from 1 to 1000.")
+    uri = Path(path).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute("""
+            SELECT id, created_at, mode, total_tests, passed_tests,
+                   pass_rate, keyword_threshold
+            FROM evaluation_runs ORDER BY id DESC LIMIT ?
+        """, (limit,)).fetchall()
+        return [dict(row) for row in rows]
