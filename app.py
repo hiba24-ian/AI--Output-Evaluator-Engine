@@ -1,12 +1,15 @@
 """Interactive Streamlit dashboard for the rule-based output evaluator."""
 
 import json
+import os
+import sqlite3
 import tempfile
 from pathlib import Path
 
 import streamlit as st
 
 from src.evaluator import LLMEvaluator
+from src.history import list_runs
 
 st.set_page_config(
     page_title="AI Output Evaluator Dashboard",
@@ -172,3 +175,21 @@ st.caption(
     "Portfolio note: this is an explainable rule-based demonstration, not a production "
     "LLM evaluator or an automated assessment of semantic quality."
 )
+
+# History is explicitly enabled by the deployment operator, never by a user path.
+st.subheader("Evaluation history")
+history_path = os.environ.get("EVALUATION_HISTORY_DB")
+if not history_path:
+    st.caption("Local history is disabled. Configure EVALUATION_HISTORY_DB to enable read-only history.")
+else:
+    try:
+        runs = list_runs(history_path, limit=20)
+    except (OSError, sqlite3.Error, ValueError):
+        st.warning("Evaluation history is unavailable.")
+    else:
+        if not runs:
+            st.caption("No saved evaluation runs yet.")
+        else:
+            st.caption("Latest 20 runs · aggregate metrics only · newest first")
+            st.dataframe(runs, use_container_width=True, hide_index=True)
+            st.caption("Pass rates reflect rule-based checks, not semantic accuracy. Different test suites and thresholds may not be comparable.")
