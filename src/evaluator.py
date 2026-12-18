@@ -6,6 +6,7 @@ It does not assess semantic correctness or use an LLM.
 
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,15 @@ from src.utils import load_json_file, save_json_file
 def _normalize_whitespace(value: str) -> str:
     """Trim a string and collapse repeated whitespace to single spaces."""
     return " ".join(value.split())
+
+
+def _keyword_key(value: str) -> str:
+    """Normalize canonical Unicode and optional Arabic vowel marks for matching."""
+    value = unicodedata.normalize("NFC", value).casefold()
+    return "".join(
+        char for char in value
+        if char != "\u0640" and not ("\u064b" <= char <= "\u0652" or char == "\u0670")
+    )
 
 
 class LLMEvaluator:
@@ -46,7 +56,7 @@ class LLMEvaluator:
             if not isinstance(case[field], str):
                 raise ValueError(f"Test case {index}: '{field}' must be a string.")
         if not isinstance(case["expected_keywords"], list) or not all(
-            isinstance(word, str) and word.strip()
+            isinstance(word, str) and _keyword_key(word.strip()).strip()
             for word in case["expected_keywords"]
         ):
             raise ValueError(
@@ -61,7 +71,7 @@ class LLMEvaluator:
         """Return a deterministic evaluation result for one validated case."""
         self._validate_case(case, 0)
         normalized_output = _normalize_whitespace(case["model_output"])
-        output_folded = normalized_output.casefold()
+        output_folded = _keyword_key(normalized_output)
 
         # Trim keywords and collapse repeated spaces before matching.
         unique_keywords = []
@@ -69,15 +79,15 @@ class LLMEvaluator:
         duplicate_keywords = []
         for raw_word in case["expected_keywords"]:
             word = _normalize_whitespace(raw_word)
-            normalized_word = word.casefold()
+            normalized_word = _keyword_key(word)
             if normalized_word in seen_keywords:
                 duplicate_keywords.append(raw_word)
             else:
                 seen_keywords.add(normalized_word)
                 unique_keywords.append(word)
 
-        found = [word for word in unique_keywords if word.casefold() in output_folded]
-        missing = [word for word in unique_keywords if word.casefold() not in output_folded]
+        found = [word for word in unique_keywords if _keyword_key(word) in output_folded]
+        missing = [word for word in unique_keywords if _keyword_key(word) not in output_folded]
         score = len(found) / len(unique_keywords) if unique_keywords else 1.0
         length_passed = len(normalized_output) >= case["min_length"]
         keyword_passed = score >= self.keyword_threshold
