@@ -31,18 +31,34 @@ class LLMEvaluator:
     """Evaluate a JSON collection of test cases using explicit rules."""
 
     def __init__(self, data_path: str | Path, keyword_threshold: float = 0.8):
-        if isinstance(keyword_threshold, bool) or not isinstance(keyword_threshold, (int, float)):
-            raise TypeError("keyword_threshold must be a number (not a boolean).")
-        if not 0.0 <= keyword_threshold <= 1.0:
-            raise ValueError("keyword_threshold must be between 0.0 and 1.0.")
+        self._configure_threshold(keyword_threshold)
         self.data_path = Path(data_path)
-        self.keyword_threshold = float(keyword_threshold)
         loaded = load_json_file(self.data_path)
         if not isinstance(loaded, list):
             raise ValueError("The test-case JSON file must contain a list.")
         self.test_cases = loaded
         for index, case in enumerate(self.test_cases):
             self._validate_case(case, index)
+
+    def _configure_threshold(self, keyword_threshold: float) -> None:
+        if isinstance(keyword_threshold, bool) or not isinstance(keyword_threshold, (int, float)):
+            raise TypeError("keyword_threshold must be a number (not a boolean).")
+        if not 0.0 <= keyword_threshold <= 1.0:
+            raise ValueError("keyword_threshold must be between 0.0 and 1.0.")
+        self.keyword_threshold = float(keyword_threshold)
+
+    @classmethod
+    def from_cases(cls, cases: list[dict[str, Any]], keyword_threshold: float = 0.8) -> LLMEvaluator:
+        """Construct an evaluator from in-memory cases without file I/O."""
+        instance = cls.__new__(cls)
+        instance._configure_threshold(keyword_threshold)
+        if not isinstance(cases, list):
+            raise ValueError("Cases must be a list.")
+        instance.data_path = None
+        instance.test_cases = cases
+        for index, case in enumerate(cases):
+            instance._validate_case(case, index)
+        return instance
 
     @staticmethod
     def _validate_case(case: Any, index: int) -> None:
