@@ -1,0 +1,56 @@
+"""Offline benchmark of rule-based evaluator against human-assigned labels.
+
+Positive means an acceptable response. This measures agreement on a tiny
+illustrative dataset, not general model accuracy. Undefined ratios are None.
+Run from repository root: python -m src.benchmark
+"""
+import json
+from src.evaluator import LLMEvaluator
+
+
+def classification_metrics(labels, predictions):
+    if len(labels) != len(predictions):
+        raise ValueError("Labels and predictions must have equal length.")
+    if any(type(v) is not bool for v in [*labels, *predictions]):
+        raise ValueError("Labels and predictions must be booleans.")
+    tp = sum(a and b for a, b in zip(labels, predictions))
+    fp = sum(not a and b for a, b in zip(labels, predictions))
+    fn = sum(a and not b for a, b in zip(labels, predictions))
+    tn = sum(not a and not b for a, b in zip(labels, predictions))
+    def ratio(n, d):
+        return n / d if d else None
+    return dict(tp=tp, fp=fp, fn=fn, tn=tn,
+                precision=ratio(tp, tp + fp), recall=ratio(tp, tp + fn),
+                f1=ratio(2 * tp, 2 * tp + fp + fn),
+                accuracy=ratio(tp + tn, len(labels)))
+
+
+# Hand-labelled synthetic examples, including known substring/negation failures.
+EXAMPLES = [
+    ("en-1", "What is the capital of France?", "Paris", "Paris", True),
+    ("en-2", "What is the capital of France?", "Paris is not the capital.", "Paris", False),
+    ("en-3", "What is the capital of France?", "Rome", "Paris", False),
+    ("ar-1", "ما عاصمة العراق؟", "بَغْدَاد", "بغداد", True),
+    ("ar-2", "ما عاصمة العراق؟", "بغداد ليست العاصمة", "بغداد", False),
+    ("ar-3", "ما عاصمة العراق؟", "البصرة", "بغداد", False),
+    ("en-4", "Name a feline pet.", "Kitten", "cat", True),
+    ("ar-4", "اذكر حيوانا أليفا من السنوريات", "هر", "قط", True),
+]
+
+
+def run_benchmark():
+    cases = [dict(id=i, prompt=p, model_output=o, expected_keywords=[k],
+                  min_length=1) for i, p, o, k, _ in EXAMPLES]
+    evaluator = LLMEvaluator.from_cases(cases, keyword_threshold=1.0)
+    labels = [row[-1] for row in EXAMPLES]
+    predictions = [evaluator.evaluate_case(c)["passed"] for c in cases]
+    return {
+        "dataset": "synthetic_bilingual_v1",
+        "sample_count": len(cases),
+        "metrics": classification_metrics(labels, predictions),
+        "disagreements": [c["id"] for c, a, b in zip(cases, labels, predictions) if a != b],
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(run_benchmark(), ensure_ascii=False, indent=2))
