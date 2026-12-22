@@ -44,7 +44,20 @@ def run_benchmark():
     evaluator = LLMEvaluator.from_cases(cases, keyword_threshold=1.0)
     labels = [row[-1] for row in EXAMPLES]
     predictions = [evaluator.evaluate_case(c)["passed"] for c in cases]
+    by_language = {}
+    for language in ("ar", "en"):
+        indices = [i for i, case in enumerate(cases)
+                   if case["id"].startswith(language + "-")]
+        by_language[language] = {
+            "sample_count": len(indices),
+            "metrics": classification_metrics(
+                [labels[i] for i in indices],
+                [predictions[i] for i in indices]),
+            "disagreements": [cases[i]["id"] for i in indices
+                              if labels[i] != predictions[i]],
+        }
     return {
+        "by_language": by_language,
         "dataset": "synthetic_bilingual_v1",
         "sample_count": len(cases),
         "metrics": classification_metrics(labels, predictions),
