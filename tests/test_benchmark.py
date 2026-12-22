@@ -25,3 +25,16 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(result["sample_count"], 8)
         self.assertEqual(result["metrics"]["f1"], .5)
         self.assertEqual(result["disagreements"], ["en-2", "ar-2", "en-4", "ar-4"])
+
+    def test_language_slices(self):
+        result = run_benchmark()
+        slices = result["by_language"]
+        self.assertEqual(set(slices), {"ar", "en"})
+        for language, group in slices.items():
+            self.assertEqual(group["sample_count"], 4)
+            self.assertEqual(group["metrics"]["f1"], .5)
+            self.assertEqual(group["disagreements"],
+                             [language + "-2", language + "-4"])
+        for key in ("tp", "fp", "fn", "tn"):
+            self.assertEqual(sum(g["metrics"][key] for g in slices.values()),
+                             result["metrics"][key])
