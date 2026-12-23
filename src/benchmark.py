@@ -56,7 +56,14 @@ def run_benchmark():
             "disagreements": [cases[i]["id"] for i in indices
                               if labels[i] != predictions[i]],
         }
+    errors = [
+        {"id": c["id"], "language": c["id"].split("-", 1)[0],
+         "expected_pass": a, "predicted_pass": b,
+         "error_type": "false_positive" if b else "false_negative"}
+        for c, a, b in zip(cases, labels, predictions) if a != b
+    ]
     return {
+        "errors": errors,
         "by_language": by_language,
         "dataset": "synthetic_bilingual_v1",
         "sample_count": len(cases),
