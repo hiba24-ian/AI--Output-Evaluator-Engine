@@ -38,3 +38,17 @@ class BenchmarkTests(unittest.TestCase):
         for key in ("tp", "fp", "fn", "tn"):
             self.assertEqual(sum(g["metrics"][key] for g in slices.values()),
                              result["metrics"][key])
+
+    def test_error_details(self):
+        result = run_benchmark()
+        errors = result["errors"]
+        self.assertEqual([e["id"] for e in errors], result["disagreements"])
+        self.assertEqual(sum(e["error_type"] == "false_positive" for e in errors),
+                         result["metrics"]["fp"])
+        self.assertEqual(sum(e["error_type"] == "false_negative" for e in errors),
+                         result["metrics"]["fn"])
+        for error in errors:
+            self.assertNotEqual(error["expected_pass"], error["predicted_pass"])
+            self.assertEqual(error["language"], error["id"].split("-")[0])
+            self.assertEqual(error["error_type"],
+                             "false_positive" if error["predicted_pass"] else "false_negative")
