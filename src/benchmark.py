@@ -35,6 +35,14 @@ EXAMPLES = [
     ("ar-3", "ما عاصمة العراق؟", "البصرة", "بغداد", False),
     ("en-4", "Name a feline pet.", "Kitten", "cat", True),
     ("ar-4", "اذكر حيوانا أليفا من السنوريات", "هر", "قط", True),
+    ("en-5", "Name the largest planet.", "Jupiter", "Jupiter", True),
+    ("en-6", "Name the largest planet.", "Mars", "Jupiter", False),
+    ("en-7", "Name the largest planet.", "Jupiter is not the largest planet.", "Jupiter", False),
+    ("en-8", "Name a car.", "Automobile", "car", True),
+    ("ar-5", "ما أكبر كوكب؟", "المُشْتَرِي", "المشتري", True),
+    ("ar-6", "ما أكبر كوكب؟", "المريخ", "المشتري", False),
+    ("ar-7", "ما أكبر كوكب؟", "المشتري ليس أكبر كوكب", "المشتري", False),
+    ("ar-8", "اذكر مرادفا لكلمة منزل", "بيت", "منزل", True),
 ]
 
 
@@ -65,7 +73,7 @@ def run_benchmark():
     return {
         "errors": errors,
         "by_language": by_language,
-        "dataset": "synthetic_bilingual_v1",
+        "dataset": "synthetic_bilingual_v2",
         "sample_count": len(cases),
         "metrics": classification_metrics(labels, predictions),
         "disagreements": [c["id"] for c, a, b in zip(cases, labels, predictions) if a != b],
