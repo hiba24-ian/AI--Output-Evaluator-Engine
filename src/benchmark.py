@@ -5,7 +5,7 @@ illustrative dataset, not general model accuracy. Undefined ratios are None.
 Run from repository root: python -m src.benchmark
 """
 import json
-from src.evaluator import LLMEvaluator
+from src.evaluator import LLMEvaluator, _keyword_key, _normalize_whitespace
 
 
 def classification_metrics(labels, predictions):
@@ -52,6 +52,11 @@ def run_benchmark():
     evaluator = LLMEvaluator.from_cases(cases, keyword_threshold=1.0)
     labels = [row[-1] for row in EXAMPLES]
     predictions = [evaluator.evaluate_case(c)["passed"] for c in cases]
+    # Conservative comparison baseline: entire normalized answer equals reference.
+    exact_predictions = [
+        _keyword_key(_normalize_whitespace(o)) == _keyword_key(_normalize_whitespace(k))
+        for _, _, o, k, _ in EXAMPLES
+    ]
     by_language = {}
     for language in ("ar", "en"):
         indices = [i for i, case in enumerate(cases)
@@ -71,6 +76,7 @@ def run_benchmark():
         for c, a, b in zip(cases, labels, predictions) if a != b
     ]
     return {
+        "exact_match_baseline": classification_metrics(labels, exact_predictions),
         "errors": errors,
         "by_language": by_language,
         "dataset": "synthetic_bilingual_v2",
