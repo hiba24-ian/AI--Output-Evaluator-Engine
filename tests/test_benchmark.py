@@ -52,3 +52,12 @@ class BenchmarkTests(unittest.TestCase):
             self.assertEqual(error["language"], error["id"].split("-")[0])
             self.assertEqual(error["error_type"],
                              "false_positive" if error["predicted_pass"] else "false_negative")
+
+    def test_exact_match_baseline(self):
+        result = run_benchmark()
+        baseline = result["exact_match_baseline"]
+        self.assertEqual((baseline["tp"], baseline["fp"], baseline["fn"], baseline["tn"]),
+                         (4, 0, 4, 8))
+        self.assertEqual(baseline["precision"], 1.0)
+        self.assertAlmostEqual(baseline["f1"], 2 / 3)
+        self.assertEqual(result["metrics"]["f1"], .5)
