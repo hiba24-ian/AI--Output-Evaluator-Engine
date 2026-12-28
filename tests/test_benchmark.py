@@ -1,5 +1,5 @@
 import unittest
-from src.benchmark import classification_metrics, run_benchmark
+from src.benchmark import accepted_answer_match, classification_metrics, run_benchmark
 
 
 class BenchmarkTests(unittest.TestCase):
@@ -61,3 +61,18 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(baseline["precision"], 1.0)
         self.assertAlmostEqual(baseline["f1"], 2 / 3)
         self.assertEqual(result["metrics"]["f1"], .5)
+
+    def test_accepted_answer_match(self):
+        self.assertTrue(accepted_answer_match(" AUTOMOBILE ", "car", ("automobile",)))
+        self.assertTrue(accepted_answer_match("بَيْت", "منزل", ("بيت",)))
+        self.assertFalse(accepted_answer_match("car is not correct", "car", ("automobile",)))
+        self.assertFalse(accepted_answer_match("automobile", "car"))
+        self.assertFalse(accepted_answer_match("", ""))
+
+    def test_accepted_answer_baseline(self):
+        result = run_benchmark()
+        baseline = result["accepted_answer_baseline"]
+        self.assertEqual((baseline["tp"], baseline["fp"], baseline["fn"], baseline["tn"]),
+                         (8, 0, 0, 8))
+        self.assertEqual(baseline["f1"], 1.0)
+        self.assertAlmostEqual(result["exact_match_baseline"]["f1"], 2 / 3)
