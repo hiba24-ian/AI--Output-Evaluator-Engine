@@ -46,6 +46,25 @@ EXAMPLES = [
 ]
 
 
+# Explicit alternatives for these particular questions, not general synonyms.
+ACCEPTED_ALTERNATIVES = {
+    "Name a feline pet.": ("Kitten",),
+    "اذكر حيوانا أليفا من السنوريات": ("هر",),
+    "Name a car.": ("Automobile",),
+    "اذكر مرادفا لكلمة منزل": ("بيت",),
+}
+
+
+def accepted_answer_match(output, reference, alternatives=()):
+    """Match a whole normalized answer against explicit acceptable answers."""
+    def key(value):
+        return _keyword_key(_normalize_whitespace(value)).strip()
+    candidate = key(output)
+    return bool(candidate) and candidate in {
+        key(answer) for answer in (reference, *alternatives)
+    }
+
+
 def run_benchmark():
     cases = [dict(id=i, prompt=p, model_output=o, expected_keywords=[k],
                   min_length=1) for i, p, o, k, _ in EXAMPLES]
@@ -56,6 +75,10 @@ def run_benchmark():
     exact_predictions = [
         _keyword_key(_normalize_whitespace(o)) == _keyword_key(_normalize_whitespace(k))
         for _, _, o, k, _ in EXAMPLES
+    ]
+    accepted_predictions = [
+        accepted_answer_match(o, k, ACCEPTED_ALTERNATIVES.get(p, ()))
+        for _, p, o, k, _ in EXAMPLES
     ]
     by_language = {}
     for language in ("ar", "en"):
@@ -76,6 +99,7 @@ def run_benchmark():
         for c, a, b in zip(cases, labels, predictions) if a != b
     ]
     return {
+        "accepted_answer_baseline": classification_metrics(labels, accepted_predictions),
         "exact_match_baseline": classification_metrics(labels, exact_predictions),
         "errors": errors,
         "by_language": by_language,
